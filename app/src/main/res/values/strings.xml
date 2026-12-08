@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">SGR Móvil</string>
+    <string name="titulo_login">Delegaciones Municipales</string>
+    <string name="subtitulo_login">Tubo de compromisos y evidencias del profesional.</string>
+    <string name="correo">Correo</string>
+    <string name="contrasena">Contraseña</string>
+    <string name="entrar">Entrar al Sistema</string>
+    <string name="iniciando">Iniciando sesión…</string>
+    <string name="compromisos">Mis Compromisos (Tubo)</string>
+    <string name="cerrar_sesion">Cerrar sesión</string>
+    <string name="evidencias">Evidencias</string>
+    <string name="tomar_foto">Tomar foto</string>
+    <string name="elegir_archivo">Elegir archivo</string>
+    <string name="sin_compromisos">No tienes compromisos en el Tubo.</string>
+    <string name="sin_evidencias">Esta actividad aún no tiene evidencias.</string>
+    <string name="volver">Volver</string>
+</resources>

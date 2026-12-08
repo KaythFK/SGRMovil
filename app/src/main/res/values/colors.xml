@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="guinda">#8B1D19</color>
+    <color name="rojo">#C41230</color>
+    <color name="guinda_oscuro">#3A1B19</color>
+    <color name="fondo_login">#1B1919</color>
+    <color name="fondo_claro">#F8F9FA</color>
+    <color name="borde">#DEE2E6</color>
+    <color name="texto">#212529</color>
+    <color name="texto_suave">#6C757D</color>
+    <color name="blanco">#FFFFFF</color>
+    <color name="negro">#000000</color>
+    <color name="aviso">#FFF3CD</color>
+    <color name="aviso_texto">#664D03</color>
+    <color name="exito">#198754</color>
+    <color name="peligro">#DC3545</color>
+    <color name="advertencia">#FFC107</color>
+    <color name="info">#0DCAF0</color>
+    <color name="secundario">#6C757D</color>
+    <color name="carga">#D12B0806</color>
+</resources>

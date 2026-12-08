@@ -1,0 +1,26 @@
+<resources>
+    <style name="Theme.SGR" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/guinda</item>
+        <item name="colorOnPrimary">@color/blanco</item>
+        <item name="colorSecondary">@color/rojo</item>
+        <item name="android:colorBackground">@color/fondo_claro</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Titulo" parent="">
+        <item name="android:textColor">@color/guinda</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <style name="Insignia" parent="">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:background">@drawable/fondo_insignia</item>
+        <item name="android:textColor">@color/blanco</item>
+    </style>
+</resources>

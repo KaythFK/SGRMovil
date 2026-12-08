@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/carga"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="130dp"
+        android:layout_height="130dp">
+
+        <View
+            android:id="@+id/anillo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/anillo_carga" />
+
+        <ImageView
+            android:id="@+id/logoCarga"
+            android:layout_width="70dp"
+            android:layout_height="70dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:src="@drawable/logo_blanco" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/textoCarga"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="@string/iniciando"
+        android:textColor="@color/blanco"
+        android:textStyle="bold" />
+</LinearLayout>
