@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.SGR.Carga" parent="Theme.SGR">
+        <item name="android:windowBackground">@color/fondo_login</item>
+        <item name="android:windowSplashScreenBackground">@color/guinda</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo_splash</item>
+    </style>
+</resources>

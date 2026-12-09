@@ -7,6 +7,10 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
     </style>
 
+    <style name="Theme.SGR.Carga" parent="Theme.SGR">
+        <item name="android:windowBackground">@color/fondo_login</item>
+    </style>
+
     <style name="Titulo" parent="">
         <item name="android:textColor">@color/guinda</item>
         <item name="android:textStyle">bold</item>

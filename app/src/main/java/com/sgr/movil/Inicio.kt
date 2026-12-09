@@ -1,21 +1,27 @@
 package com.sgr.movil
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.EditText
+import androidx.core.widget.doAfterTextChanged
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import cn.pedant.SweetAlert.SweetAlertDialog
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import org.json.JSONObject
 
 /** Tubo de compromisos del profesional: cambia su estado y abre las evidencias de cada uno. */
@@ -28,6 +34,25 @@ class Inicio : AppCompatActivity() {
     private val adaptador = Adaptador()
 
     private val estados = listOf("INGRESADO" to "Ingresado", "PENDIENTE" to "Pendiente", "EN_PROCESO" to "En proceso", "REALIZADO" to "Realizado")
+    private val filtros: List<Pair<String, (JSONObject) -> Boolean>> = listOf(
+        "Todos" to { _ -> true },
+        "Vencidos" to { c -> c.optBoolean("vencido") },
+        "Ingresado" to { c -> !c.optBoolean("aprobada") && c.optString("estado_progreso") == "INGRESADO" },
+        "Pendiente" to { c -> !c.optBoolean("aprobada") && c.optString("estado_progreso") == "PENDIENTE" },
+        "En proceso" to { c -> !c.optBoolean("aprobada") && c.optString("estado_progreso") == "EN_PROCESO" },
+        "Realizado" to { c -> !c.optBoolean("aprobada") && c.optString("estado_progreso") == "REALIZADO" },
+        "Aprobada" to { c -> c.optBoolean("aprobada") },
+    )
+    private var compromisos: List<JSONObject> = emptyList()
+    private var filtroActual = 0
+    private var busqueda = ""
+    private val chips = mutableListOf<Chip>()
+    private val detallesEstado = mapOf(
+        "INGRESADO" to ("Recién registrado" to "#6C757D"),
+        "PENDIENTE" to ("Aún no se comienza" to "#FFC107"),
+        "EN_PROCESO" to ("Se está trabajando en él" to "#0DCAF0"),
+        "REALIZADO" to ("El compromiso se cumplió" to "#198754"),
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,9 +74,23 @@ class Inicio : AppCompatActivity() {
             adapter = adaptador
         }
 
+        mostrarPerfil()
+        crearFiltros()
+        findViewById<EditText>(R.id.buscar).doAfterTextChanged {
+            busqueda = it?.toString()?.trim()?.lowercase() ?: ""
+            aplicarFiltro()
+        }
+        findViewById<ImageButton>(R.id.salir).setOnClickListener { confirmarSalida() }
+        api.obtener("perfil/", { json ->
+            sesion.nombre = json.optString("nombre")
+            sesion.delegacion = json.optString("delegacion").takeIf { it.isNotEmpty() && it != "null" }
+            mostrarPerfil()
+        }, { })
+    }
+
+    private fun mostrarPerfil() {
         findViewById<TextView>(R.id.saludo).text = "Bienvenido/a, ${sesion.nombre ?: "Profesional"}"
         findViewById<TextView>(R.id.subtitulo).text = sesion.delegacion ?: "Sistema de Gestión de Resultados"
-        findViewById<ImageButton>(R.id.salir).setOnClickListener { confirmarSalida() }
     }
 
     override fun onResume() {
@@ -68,12 +107,55 @@ class Inicio : AppCompatActivity() {
         })
     }
 
+    private fun crearFiltros() {
+        val grupo = findViewById<ChipGroup>(R.id.filtros)
+        filtros.forEachIndexed { i, (nombre, _) ->
+            val chip = Chip(this).apply {
+                id = View.generateViewId()
+                text = nombre
+                isCheckable = true
+                isCheckedIconVisible = false
+                isChecked = i == filtroActual
+                chipBackgroundColor = getColorStateList(R.color.fondo_chip)
+                chipStrokeColor = getColorStateList(R.color.borde_chip)
+                chipStrokeWidth = resources.displayMetrics.density
+                setTextColor(getColorStateList(R.color.texto_chip))
+                setOnCheckedChangeListener { _, marcado ->
+                    if (marcado) {
+                        filtroActual = i
+                        aplicarFiltro()
+                    }
+                }
+            }
+            chips.add(chip)
+            grupo.addView(chip)
+        }
+    }
+
+    private fun coincide(c: JSONObject) = busqueda.isEmpty() ||
+        listOf("codigo_actividad", "solicitud", "organizacion_nombre").any { c.optString(it).lowercase().contains(busqueda) }
+
+    private fun aplicarFiltro() {
+        val encontrados = compromisos.filter { coincide(it) }
+        filtros.forEachIndexed { i, (nombre, condicion) ->
+            chips.getOrNull(i)?.text = "$nombre (${encontrados.count(condicion)})"
+        }
+        val visibles = encontrados.filter(filtros[filtroActual].second)
+        adaptador.actualizar(visibles)
+        findViewById<RecyclerView>(R.id.lista).scrollToPosition(0)
+        vacio.text = when {
+            compromisos.isEmpty() -> getString(R.string.sin_compromisos)
+            busqueda.isNotEmpty() -> "No hay compromisos que coincidan con la búsqueda."
+            else -> "No hay compromisos en \"${filtros[filtroActual].first}\"."
+        }
+        vacio.visibility = if (visibles.isEmpty()) View.VISIBLE else View.GONE
+    }
+
     private fun mostrar(json: JSONObject) {
         val resultados = json.getJSONArray("results")
-        val compromisos = (0 until resultados.length()).map { resultados.getJSONObject(it) }
-        adaptador.actualizar(compromisos)
-        vacio.text = getString(R.string.sin_compromisos)
-        vacio.visibility = if (compromisos.isEmpty()) View.VISIBLE else View.GONE
+        compromisos = (0 until resultados.length()).map { resultados.getJSONObject(it) }
+            .sortedWith(compareByDescending<JSONObject> { it.optString("fecha_comprometida") }.thenByDescending { it.optInt("id_compromiso") })
+        aplicarFiltro()
 
         val vencidos = compromisos.count { it.optBoolean("vencido") }
         proximos.visibility = if (vencidos > 0) View.VISIBLE else View.GONE
@@ -81,21 +163,42 @@ class Inicio : AppCompatActivity() {
     }
 
     private fun opciones(compromiso: JSONObject) {
-        val codigo = compromiso.optString("codigo_actividad")
         if (compromiso.optBoolean("aprobada")) {
             abrirEvidencias(compromiso, true)
             return
         }
         val actual = compromiso.optString("estado_progreso")
         val cambios = estados.filter { it.first != actual }
-        val textos = listOf("Subir o ver evidencias") + cambios.map { "Cambiar a: ${it.second}" }
-        AlertDialog.Builder(this)
-            .setTitle(codigo)
-            .setItems(textos.toTypedArray()) { _, i ->
-                if (i == 0) abrirEvidencias(compromiso, false) else confirmarEstado(compromiso, cambios[i - 1])
+        val hoja = BottomSheetDialog(this)
+        val vista = layoutInflater.inflate(R.layout.dialogo_opciones, null)
+        vista.findViewById<TextView>(R.id.codigo).text = compromiso.optString("codigo_actividad")
+        vista.findViewById<TextView>(R.id.solicitud).text = compromiso.optString("solicitud")
+        Formato.estadoCompromiso(vista.findViewById(R.id.estadoActual), actual, compromiso.optString("estado_progreso_texto"))
+        vista.findViewById<View>(R.id.botonEvidencias).setOnClickListener {
+            hoja.dismiss()
+            abrirEvidencias(compromiso, false)
+        }
+        vista.findViewById<View>(R.id.botonCancelar).setOnClickListener { hoja.dismiss() }
+        val contenedor = vista.findViewById<ViewGroup>(R.id.estados)
+        cambios.forEach { estado ->
+            val (descripcion, color) = detallesEstado.getValue(estado.first)
+            val fila = layoutInflater.inflate(R.layout.item_opcion_estado, contenedor, false)
+            fila.findViewById<TextView>(R.id.nombre).text = estado.second
+            fila.findViewById<TextView>(R.id.descripcion).text = descripcion
+            fila.findViewById<View>(R.id.punto).backgroundTintList = ColorStateList.valueOf(Color.parseColor(color))
+            fila.setOnClickListener {
+                hoja.dismiss()
+                confirmarEstado(compromiso, estado)
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            contenedor.addView(fila)
+        }
+        hoja.setContentView(vista)
+        hoja.setOnShowListener {
+            hoja.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.setBackgroundColor(Color.TRANSPARENT)
+            hoja.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+            hoja.behavior.skipCollapsed = true
+        }
+        hoja.show()
     }
 
     private fun confirmarEstado(compromiso: JSONObject, estado: Pair<String, String>) {

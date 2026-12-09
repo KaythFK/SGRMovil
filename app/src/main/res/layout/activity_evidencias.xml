@@ -144,7 +144,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Imágenes JPG, PNG o WEBP, o documentos PDF, de hasta 10 MB. Quedan pendientes de revisión del Delegado."
+                    android:text="Puedes elegir varios archivos a la vez: imágenes JPG, PNG o WEBP, o documentos PDF, de hasta 10 MB cada uno. Quedan pendientes de revisión del Delegado."
                     android:textColor="@color/texto_suave"
                     android:textSize="12sp" />
 

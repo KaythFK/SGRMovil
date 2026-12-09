@@ -38,16 +38,15 @@ class Evidencias : AppCompatActivity() {
     private var idActividad = 0
     private var fotoUri: Uri? = null
 
+    private class Archivo(val nombre: String, val tipo: String, val bytes: ByteArray)
+
     private val tomarFoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { tomada ->
         val uri = fotoUri
-        if (tomada && uri != null) prepararImagen(uri)
+        if (tomada && uri != null) subirVarios(listOf(uri))
     }
 
-    private val elegirArchivo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val tipo = contentResolver.getType(uri) ?: ""
-            if (tipo == "application/pdf") prepararPdf(uri) else prepararImagen(uri)
-        }
+    private val elegirArchivos = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) subirVarios(uris)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,7 +69,7 @@ class Evidencias : AppCompatActivity() {
         findViewById<ImageButton>(R.id.volver).setOnClickListener { finish() }
         findViewById<Button>(R.id.tomarFoto).setOnClickListener { abrirCamara() }
         findViewById<Button>(R.id.elegirArchivo).setOnClickListener {
-            elegirArchivo.launch(arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf"))
+            elegirArchivos.launch(arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf"))
         }
         if (intent.getBooleanExtra(APROBADA, false)) bloquear()
         cargar()
@@ -115,54 +114,78 @@ class Evidencias : AppCompatActivity() {
         tomarFoto.launch(fotoUri!!)
     }
 
-    /** Reduce la imagen a un lado máximo de 1600 px y la envía como JPEG, para que suba rápido y pese menos de 10 MB. */
-    private fun prepararImagen(uri: Uri) {
-        try {
-            val opciones = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opciones) }
-            var muestra = 1
-            while (maxOf(opciones.outWidth, opciones.outHeight) / muestra > LADO_MAXIMO * 2) muestra *= 2
-            val imagen = contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = muestra })
-            } ?: return alerta(SweetAlertDialog.ERROR_TYPE, "Archivo inválido", "No se pudo leer la imagen seleccionada.")
-            val escala = minOf(1f, LADO_MAXIMO.toFloat() / maxOf(imagen.width, imagen.height))
-            val final = if (escala < 1f) Bitmap.createScaledBitmap(imagen, (imagen.width * escala).toInt(), (imagen.height * escala).toInt(), true) else imagen
-            val bytes = ByteArrayOutputStream().also { final.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
-            subir("evidencia_${System.currentTimeMillis()}.jpg", "image/jpeg", bytes)
-        } catch (e: Exception) {
-            alerta(SweetAlertDialog.ERROR_TYPE, "Archivo inválido", "No se pudo leer la imagen seleccionada.")
-        }
+    private fun preparar(uri: Uri): Archivo {
+        val tipo = contentResolver.getType(uri) ?: ""
+        return if (tipo == "application/pdf") prepararPdf(uri) else prepararImagen(uri)
     }
 
-    private fun prepararPdf(uri: Uri) {
+    /** Reduce la imagen a un lado máximo de 1600 px y la envía como JPEG, para que suba rápido y pese menos de 10 MB. */
+    private fun prepararImagen(uri: Uri): Archivo {
+        val opciones = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opciones) }
+        var muestra = 1
+        while (maxOf(opciones.outWidth, opciones.outHeight) / muestra > LADO_MAXIMO * 2) muestra *= 2
+        val imagen = contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = muestra })
+        } ?: throw IllegalArgumentException("No se pudo leer la imagen.")
+        val escala = minOf(1f, LADO_MAXIMO.toFloat() / maxOf(imagen.width, imagen.height))
+        val final = if (escala < 1f) Bitmap.createScaledBitmap(imagen, (imagen.width * escala).toInt(), (imagen.height * escala).toInt(), true) else imagen
+        val bytes = ByteArrayOutputStream().also { final.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+        return Archivo("evidencia_${System.currentTimeMillis()}.jpg", "image/jpeg", bytes)
+    }
+
+    private fun prepararPdf(uri: Uri): Archivo {
         var nombre = "evidencia.pdf"
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) nombre = cursor.getString(0) ?: nombre
         }
         val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        when {
-            bytes == null -> alerta(SweetAlertDialog.ERROR_TYPE, "Archivo inválido", "No se pudo leer el documento.")
-            bytes.size > TAMANO_MAXIMO -> alerta(SweetAlertDialog.WARNING_TYPE, "Archivo muy pesado", "El tamaño máximo permitido es de 10 MB.")
-            else -> subir(nombre, "application/pdf", bytes)
-        }
+            ?: throw IllegalArgumentException("No se pudo leer el documento.")
+        if (bytes.size > TAMANO_MAXIMO) throw IllegalArgumentException("$nombre supera los 10 MB.")
+        return Archivo(nombre, "application/pdf", bytes)
     }
 
-    private fun subir(nombre: String, tipo: String, bytes: ByteArray) {
+    private fun subirVarios(uris: List<Uri>) {
         val dialogo = SweetAlertDialog(this, SweetAlertDialog.PROGRESS_TYPE).apply {
-            titleText = "Subiendo evidencia…"
             setCancelable(false)
             show()
         }
-        api.subirArchivo("actividades/$idActividad/evidencias/", nombre, tipo, bytes, {
-            dialogo.setTitleText("Evidencia registrada").setContentText("Quedó pendiente de revisión del Delegado.")
-                .setConfirmText("Cerrar").showCancelButton(false).setConfirmClickListener { it.dismissWithAnimation() }
-                .changeAlertType(SweetAlertDialog.SUCCESS_TYPE)
+        val errores = mutableListOf<String>()
+        var subidos = 0
+
+        fun terminar() {
             cargar()
-        }, { mensaje ->
-            dialogo.setTitleText("No se pudo subir").setContentText(mensaje)
-                .setConfirmText("Cerrar").showCancelButton(false).setConfirmClickListener { it.dismissWithAnimation() }
-                .changeAlertType(SweetAlertDialog.ERROR_TYPE)
-        })
+            when {
+                errores.isEmpty() -> dialogo.setTitleText(if (subidos == 1) "Evidencia registrada" else "$subidos evidencias registradas")
+                    .setContentText("Quedaron pendientes de revisión del Delegado.")
+                    .changeAlertType(SweetAlertDialog.SUCCESS_TYPE)
+                subidos == 0 -> dialogo.setTitleText("No se pudo subir").setContentText(errores.joinToString("\n"))
+                    .changeAlertType(SweetAlertDialog.ERROR_TYPE)
+                else -> dialogo.setTitleText("Se subieron $subidos de ${uris.size}").setContentText(errores.joinToString("\n"))
+                    .changeAlertType(SweetAlertDialog.WARNING_TYPE)
+            }
+            dialogo.setConfirmText("Cerrar").showCancelButton(false).setConfirmClickListener { it.dismissWithAnimation() }
+        }
+
+        fun siguiente(i: Int) {
+            if (i >= uris.size) return terminar()
+            dialogo.titleText = if (uris.size == 1) "Subiendo evidencia…" else "Subiendo ${i + 1} de ${uris.size}…"
+            val archivo = try {
+                preparar(uris[i])
+            } catch (e: Exception) {
+                errores.add("Archivo ${i + 1}: ${e.message ?: "no se pudo leer."}")
+                return siguiente(i + 1)
+            }
+            api.subirArchivo("actividades/$idActividad/evidencias/", archivo.nombre, archivo.tipo, archivo.bytes, {
+                subidos++
+                siguiente(i + 1)
+            }, { mensaje ->
+                errores.add("Archivo ${i + 1}: $mensaje")
+                siguiente(i + 1)
+            })
+        }
+
+        siguiente(0)
     }
 
     private fun alerta(tipo: Int, titulo: String, texto: String) {
