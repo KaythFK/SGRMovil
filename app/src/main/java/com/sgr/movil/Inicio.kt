@@ -46,6 +46,7 @@ class Inicio : AppCompatActivity() {
     private var compromisos: List<JSONObject> = emptyList()
     private var filtroActual = 0
     private var busqueda = ""
+    private var nombrePeriodo: String? = null
     private val chips = mutableListOf<Chip>()
     private val detallesEstado = mapOf(
         "INGRESADO" to ("Recién registrado" to "#6C757D"),
@@ -81,16 +82,11 @@ class Inicio : AppCompatActivity() {
             aplicarFiltro()
         }
         findViewById<ImageButton>(R.id.salir).setOnClickListener { confirmarSalida() }
-        api.obtener("perfil/", { json ->
-            sesion.nombre = json.optString("nombre")
-            sesion.delegacion = json.optString("delegacion").takeIf { it.isNotEmpty() && it != "null" }
-            mostrarPerfil()
-        }, { })
     }
 
     private fun mostrarPerfil() {
         findViewById<TextView>(R.id.saludo).text = "Bienvenido/a, ${sesion.nombre ?: "Profesional"}"
-        findViewById<TextView>(R.id.subtitulo).text = sesion.delegacion ?: "Sistema de Gestión de Resultados"
+        findViewById<TextView>(R.id.subtitulo).text = sesion.delegacion?.let { "Delegación: $it" } ?: "Sistema de Gestión de Resultados"
     }
 
     override fun onResume() {
@@ -100,7 +96,33 @@ class Inicio : AppCompatActivity() {
 
     private fun cargar() {
         vacio.visibility = View.GONE
-        api.obtener("compromisos/?tamano=100", { json -> mostrar(json) }, { mensaje ->
+        api.obtener("perfil/", { json ->
+            sesion.nombre = json.optString("nombre")
+            sesion.delegacion = json.optString("delegacion").takeIf { it.isNotEmpty() && it != "null" }
+            mostrarPerfil()
+            val periodo = json.optJSONObject("periodo")
+            mostrarPeriodo(periodo)
+            cargarCompromisos(periodo?.optInt("id_periodo"))
+        }, { cargarCompromisos(null) })
+    }
+
+    private fun mostrarPeriodo(periodo: JSONObject?) {
+        val texto = findViewById<TextView>(R.id.periodo)
+        val estado = findViewById<TextView>(R.id.estadoPeriodo)
+        nombrePeriodo = periodo?.optString("nombre")
+        if (periodo == null) {
+            texto.text = "Sin período vigente · se muestran todos tus compromisos"
+            estado.visibility = View.GONE
+            return
+        }
+        texto.text = "Período ${periodo.optString("nombre")} · ${Formato.fecha(periodo.optString("fecha_inicio"))} al ${Formato.fecha(periodo.optString("fecha_termino"))}"
+        Formato.insignia(estado, "Abierto", "#198754")
+        estado.visibility = View.VISIBLE
+    }
+
+    private fun cargarCompromisos(idPeriodo: Int?) {
+        val filtro = if (idPeriodo != null) "&periodo=$idPeriodo" else ""
+        api.obtener("compromisos/?tamano=100$filtro", { json -> mostrar(json) }, { mensaje ->
             adaptador.actualizar(emptyList())
             vacio.text = mensaje
             vacio.visibility = View.VISIBLE
@@ -144,7 +166,7 @@ class Inicio : AppCompatActivity() {
         adaptador.actualizar(visibles)
         findViewById<RecyclerView>(R.id.lista).scrollToPosition(0)
         vacio.text = when {
-            compromisos.isEmpty() -> getString(R.string.sin_compromisos)
+            compromisos.isEmpty() -> nombrePeriodo?.let { "No tienes compromisos en el período $it." } ?: getString(R.string.sin_compromisos)
             busqueda.isNotEmpty() -> "No hay compromisos que coincidan con la búsqueda."
             else -> "No hay compromisos en \"${filtros[filtroActual].first}\"."
         }

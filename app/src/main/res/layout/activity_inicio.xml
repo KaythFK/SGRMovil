@@ -101,6 +101,40 @@
         android:orientation="vertical"
         android:paddingTop="10dp">
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_calendario"
+            app:tint="@color/guinda" />
+
+        <TextView
+            android:id="@+id/periodo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:text="Cargando período…"
+            android:textColor="@color/texto"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/estadoPeriodo"
+            style="@style/Insignia"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <EditText
         android:id="@+id/buscar"
         android:layout_width="match_parent"
