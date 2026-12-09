@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.EditText
+import android.widget.ImageView
 import androidx.core.widget.doAfterTextChanged
 import android.view.ViewGroup
 import android.widget.ImageButton
@@ -22,6 +23,7 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Tubo de compromisos del profesional: cambia su estado y abre las evidencias de cada uno. */
@@ -47,6 +49,9 @@ class Inicio : AppCompatActivity() {
     private var filtroActual = 0
     private var busqueda = ""
     private var nombrePeriodo: String? = null
+    private var periodos = JSONArray()
+    private var periodoElegido: JSONObject? = null
+    private var eligioPeriodo = false
     private val chips = mutableListOf<Chip>()
     private val detallesEstado = mapOf(
         "INGRESADO" to ("Recién registrado" to "#6C757D"),
@@ -82,6 +87,7 @@ class Inicio : AppCompatActivity() {
             aplicarFiltro()
         }
         findViewById<ImageButton>(R.id.salir).setOnClickListener { confirmarSalida() }
+        findViewById<View>(R.id.selectorPeriodo).setOnClickListener { elegirPeriodo() }
     }
 
     private fun mostrarPerfil() {
@@ -100,23 +106,79 @@ class Inicio : AppCompatActivity() {
             sesion.nombre = json.optString("nombre")
             sesion.delegacion = json.optString("delegacion").takeIf { it.isNotEmpty() && it != "null" }
             mostrarPerfil()
-            val periodo = json.optJSONObject("periodo")
-            mostrarPeriodo(periodo)
-            cargarCompromisos(periodo?.optInt("id_periodo"))
-        }, { cargarCompromisos(null) })
+            periodos = json.optJSONArray("periodos") ?: JSONArray()
+            if (!eligioPeriodo) periodoElegido = json.optJSONObject("periodo")
+            mostrarPeriodo(periodoElegido)
+            cargarCompromisos(periodoElegido?.optInt("id_periodo"))
+        }, { cargarCompromisos(periodoElegido?.optInt("id_periodo")) })
     }
+
+    private fun elegirPeriodo() {
+        if (periodos.length() == 0) return
+        val hoja = BottomSheetDialog(this)
+        val vista = layoutInflater.inflate(R.layout.dialogo_periodos, null)
+        val contenedor = vista.findViewById<ViewGroup>(R.id.periodos)
+        val actual = periodoElegido?.optInt("id_periodo")
+
+        fun agregar(nombre: String, descripcion: String, color: String, elegido: Boolean, periodo: JSONObject?) {
+            val fila = layoutInflater.inflate(R.layout.item_opcion_estado, contenedor, false)
+            fila.findViewById<TextView>(R.id.nombre).apply {
+                text = nombre
+                if (elegido) setTextColor(getColor(R.color.guinda))
+            }
+            fila.findViewById<TextView>(R.id.descripcion).text = descripcion
+            fila.findViewById<View>(R.id.punto).backgroundTintList = ColorStateList.valueOf(Color.parseColor(color))
+            fila.findViewById<ImageView>(R.id.flecha).setImageResource(if (elegido) R.drawable.ic_check else R.drawable.ic_flecha)
+            fila.setOnClickListener {
+                hoja.dismiss()
+                eligioPeriodo = true
+                periodoElegido = periodo
+                mostrarPeriodo(periodo)
+                adaptador.actualizar(emptyList())
+                cargarCompromisos(periodo?.optInt("id_periodo"))
+            }
+            contenedor.addView(fila)
+        }
+
+        for (i in 0 until periodos.length()) {
+            val p = periodos.getJSONObject(i)
+            val estado = p.optString("estado")
+            agregar(
+                p.optString("nombre"),
+                "${Formato.fecha(p.optString("fecha_inicio"))} al ${Formato.fecha(p.optString("fecha_termino"))} · $estado",
+                colorPeriodo(estado),
+                p.optInt("id_periodo") == actual,
+                p,
+            )
+        }
+        agregar("Todos los períodos", "Muestra todos tus compromisos", "#ADB5BD", eligioPeriodo && actual == null, null)
+
+        hoja.setContentView(vista)
+        hoja.setOnShowListener {
+            hoja.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.setBackgroundColor(Color.TRANSPARENT)
+            val desplazar = vista.findViewById<View>(R.id.desplazar)
+            val maximo = (resources.displayMetrics.heightPixels * 0.6).toInt()
+            if (desplazar.height > maximo) desplazar.layoutParams = desplazar.layoutParams.apply { height = maximo }
+            hoja.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+            hoja.behavior.skipCollapsed = true
+        }
+        hoja.show()
+    }
+
+    private fun colorPeriodo(estado: String) = if (estado == "Abierto") "#198754" else "#6C757D"
 
     private fun mostrarPeriodo(periodo: JSONObject?) {
         val texto = findViewById<TextView>(R.id.periodo)
         val estado = findViewById<TextView>(R.id.estadoPeriodo)
         nombrePeriodo = periodo?.optString("nombre")
         if (periodo == null) {
-            texto.text = "Sin período vigente · se muestran todos tus compromisos"
+            texto.text = if (eligioPeriodo) "Todos los períodos" else "Sin período vigente · se muestran todos tus compromisos"
             estado.visibility = View.GONE
             return
         }
         texto.text = "Período ${periodo.optString("nombre")} · ${Formato.fecha(periodo.optString("fecha_inicio"))} al ${Formato.fecha(periodo.optString("fecha_termino"))}"
-        Formato.insignia(estado, "Abierto", "#198754")
+        val textoEstado = periodo.optString("estado").ifEmpty { "Abierto" }
+        Formato.insignia(estado, textoEstado, colorPeriodo(textoEstado))
         estado.visibility = View.VISIBLE
     }
 

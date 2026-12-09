@@ -102,13 +102,22 @@
         android:paddingTop="10dp">
 
     <LinearLayout
+        android:id="@+id/selectorPeriodo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="14dp"
-        android:layout_marginEnd="14dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
         android:layout_marginBottom="10dp"
+        android:background="@drawable/fondo_campo"
+        android:clickable="true"
+        android:focusable="false"
+        android:foreground="?attr/selectableItemBackground"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="8dp">
 
         <ImageView
             android:layout_width="16dp"
@@ -133,6 +142,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:visibility="gone" />
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
+            android:contentDescription="Cambiar período"
+            android:src="@drawable/ic_desplegar" />
     </LinearLayout>
 
     <EditText
