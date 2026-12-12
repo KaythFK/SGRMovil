@@ -314,7 +314,8 @@ class Inicio : AppCompatActivity() {
             .putExtra(Evidencias.CODIGO, c.optString("codigo_actividad"))
             .putExtra(Evidencias.SOLICITUD, c.optString("solicitud"))
             .putExtra(Evidencias.DETALLE, "Compromiso para el ${Formato.fecha(c.optString("fecha_comprometida"))} · ${c.optString("organizacion_nombre")}")
-            .putExtra(Evidencias.APROBADA, aprobada))
+            .putExtra(Evidencias.APROBADA, aprobada)
+            .putExtra(Evidencias.BLOQUEO, c.optString("bloqueo_evidencias")))
     }
 
     private fun confirmarSalida() {

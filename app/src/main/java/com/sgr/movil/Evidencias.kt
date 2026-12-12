@@ -40,6 +40,7 @@ class Evidencias : AppCompatActivity() {
         const val SOLICITUD = "solicitud"
         const val DETALLE = "detalle"
         const val APROBADA = "aprobada"
+        const val BLOQUEO = "bloqueo"
         private const val TAMANO_MAXIMO = 10 * 1024 * 1024
         private const val LADO_MAXIMO = 1600
     }
@@ -81,15 +82,16 @@ class Evidencias : AppCompatActivity() {
         findViewById<Button>(R.id.elegirArchivo).setOnClickListener {
             elegirArchivos.launch(arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf"))
         }
-        if (intent.getBooleanExtra(APROBADA, false)) bloquear()
+        val bloqueo = intent.getStringExtra(BLOQUEO).orEmpty()
+        if (intent.getBooleanExtra(APROBADA, false)) bloquear() else if (bloqueo.isNotEmpty()) bloquear(bloqueo)
         cargar()
     }
 
-    private fun bloquear() {
+    private fun bloquear(motivo: String = "Esta actividad ya tiene una evidencia aprobada. No se pueden adjuntar más archivos.") {
         findViewById<View>(R.id.botones).visibility = View.GONE
         findViewById<View>(R.id.ayuda).visibility = View.GONE
         findViewById<TextView>(R.id.bloqueo).apply {
-            text = "Esta actividad ya tiene una evidencia aprobada. No se pueden adjuntar más archivos."
+            text = motivo
             visibility = View.VISIBLE
         }
     }
