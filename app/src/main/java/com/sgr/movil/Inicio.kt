@@ -13,7 +13,6 @@ import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -27,7 +26,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Tubo de compromisos del profesional: cambia su estado y abre las evidencias de cada uno. */
-class Inicio : AppCompatActivity() {
+class Inicio : PantallaConSesion() {
 
     private lateinit var api: Api
     private lateinit var sesion: Sesion
@@ -97,7 +96,7 @@ class Inicio : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        cargar()
+        if (!isFinishing) cargar()
     }
 
     private fun cargar() {
@@ -326,9 +325,7 @@ class Inicio : AppCompatActivity() {
             .setCancelText("Cancelar")
             .setConfirmClickListener {
                 it.dismissWithAnimation()
-                sesion.cerrar()
-                startActivity(Intent(this, Login::class.java))
-                finish()
+                api.salir()
             }
             .show()
     }

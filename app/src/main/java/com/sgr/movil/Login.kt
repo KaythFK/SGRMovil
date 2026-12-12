@@ -41,6 +41,10 @@ class Login : AppCompatActivity() {
             abrirInicio()
             return
         }
+        if (sesion.inactiva) {
+            sesion.cerrar()
+            intent.putExtra(AVISO, Sesion.AVISO_INACTIVIDAD)
+        }
         enableEdgeToEdge()
         setContentView(R.layout.activity_login)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.login)) { v, insets ->
@@ -88,6 +92,7 @@ class Login : AppCompatActivity() {
                 }
                 sesion.acceso = json.getString("access")
                 sesion.renovacion = json.getString("refresh")
+                sesion.registrarUso()
                 cargarPerfil()
             },
             { error ->

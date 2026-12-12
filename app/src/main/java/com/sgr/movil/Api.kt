@@ -135,10 +135,20 @@ class Api(private val context: Context) {
         cola(context).add(solicitud)
     }
 
-    private fun cerrarSesion() {
+    private fun cerrarSesion() = abrirLogin("Tu sesión venció. Ingresa nuevamente.")
+
+    /** Anula la sesión en el servidor y vuelve al ingreso. */
+    fun salir(aviso: String? = null) {
+        sesion.renovacion?.let {
+            cola(context).add(JsonObjectRequest(Request.Method.POST, URL + "token/cerrar/", JSONObject().put("refresh", it), {}, {}))
+        }
+        abrirLogin(aviso)
+    }
+
+    private fun abrirLogin(aviso: String?) {
         sesion.cerrar()
         val intent = Intent(context, Login::class.java)
-            .putExtra(Login.AVISO, "Tu sesión venció. Ingresa nuevamente.")
+            .putExtra(Login.AVISO, aviso)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         context.startActivity(intent)
     }

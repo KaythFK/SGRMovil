@@ -20,7 +20,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -32,7 +31,7 @@ import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-class Evidencias : AppCompatActivity() {
+class Evidencias : PantallaConSesion() {
 
     companion object {
         const val ID = "id_actividad"
